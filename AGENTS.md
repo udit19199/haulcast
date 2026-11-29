@@ -165,3 +165,4 @@ The root `Makefile` is the one entry point; CI runs the same steps.
 - The heatmap slider must not trigger a network request, rebuild the heat GeoJSON or change the style. A move sets one feature state per heat cell and replaces the three-point truck source (see section 5). Keep it that way.
 - Do not run React Doctor (`react-doctor` 0.9.22) locally. Its process keeps growing after it prints results (tens of GB, even with `--no-parallel`). Check React code with `tsc` and the Playwright suite.
 - Demo data in `backend/trips/demo_routes.json` is recorded TomTom output. Re-record it with a script; do not hand-edit coordinates.
+- Dark mode only; map performance is a priority; both mobile and desktop layouts. Trim defensive and unused code and improve performance rather than adding guards. Push straight to `main`.
