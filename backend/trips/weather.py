@@ -68,9 +68,10 @@ def hourly(cells: list[Cell], start: datetime, end: datetime) -> HourlyWeather:
     except ProviderError:
         if len(stale) < len(missing):
             raise
-        series.update((cell, window) for cell, (_at, window) in stale.items())
+        kept = {cell: entry for cell, entry in stale.items() if cell not in series}
+        series.update((cell, window) for cell, (_at, window) in kept.items())
         return HourlyWeather(
-            series, datetime.fromtimestamp(min(at for at, _ in stale.values()), UTC)
+            series, datetime.fromtimestamp(min(at for at, _ in kept.values()), UTC)
         )
     return HourlyWeather(series, None)
 

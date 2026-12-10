@@ -1,6 +1,6 @@
 import json
 from datetime import UTC, datetime, timedelta
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from threading import Thread
 from time import time
 from unittest import mock
@@ -18,11 +18,14 @@ LIVE = Providers(geocode=demo.geocode, routes=demo.routes_for, hourly=weather.ho
 DALLAS, CHICAGO = demo.DEMO_CITIES[0], demo.DEMO_CITIES[1]
 
 
-class FakeOpenMeteo(ThreadingHTTPServer):
+class FakeOpenMeteo(HTTPServer):
     def __init__(self) -> None:
         super().__init__(("127.0.0.1", 0), Handler)
         self.locations: list[int] = []
+        self.served: list[int] = []
         self.refuse = False
+        self.allowed: int | None = None
+        self.wind = 1.0
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -32,15 +35,15 @@ class Handler(BaseHTTPRequestHandler):
         query = {key: values[0] for key, values in parse_qs(urlparse(self.path).query).items()}
         count = len(query["latitude"].split(","))
         self.server.locations.append(count)
-        if self.server.refuse:
+        if self.server.refuse or len(self.server.served) == self.server.allowed:
             self.reply(429, {"error": True, "reason": "Daily API request limit exceeded."})
             return
         start = datetime.fromisoformat(query["start_hour"])
         hours = int((datetime.fromisoformat(query["end_hour"]) - start).total_seconds()) // 3600 + 1
         times = [(start + timedelta(hours=hour)).isoformat() for hour in range(hours)]
-        item = {
-            "hourly": {"time": times} | {name: [1.0] * hours for name in weather.OPENMETEO_FIELDS}
-        }
+        values = {name: [1.0] * hours for name in weather.OPENMETEO_FIELDS}
+        item = {"hourly": {"time": times} | values | {"wind_speed_10m": [self.server.wind] * hours}}
+        self.server.served.append(count)
         self.reply(200, [item] * count if count > 1 else item)
 
     def reply(self, status: int, body: object) -> None:
@@ -103,6 +106,19 @@ class WeatherBudgetTests(SimpleTestCase):
             plan = self.plan(hours_later=2)
         assert plan.weather_as_of is not None
         self.assertLess(abs(plan.weather_as_of - fetched_at), timedelta(seconds=5))
+
+    def test_partly_refused_upstream_keeps_the_cells_it_did_fetch(self) -> None:
+        fetched_at = datetime.now(UTC)
+        plan = self.plan()
+        cells = [(cell.lon, cell.lat) for cell in plan.heatmap.cells]
+        self.upstream.allowed = len(self.upstream.served) + 1
+        self.upstream.wind = 2.0
+        with mock.patch.object(weather, "time", return_value=time() + 60 * 60):
+            result = weather.hourly(cells, self.departure, self.departure + timedelta(hours=48))
+        refreshed = sum(series[0].wind_mph == 2.0 for series in result.series.values())
+        self.assertEqual(refreshed, self.upstream.served[-1])
+        assert result.as_of is not None
+        self.assertLess(abs(result.as_of - fetched_at), timedelta(seconds=5))
 
     def test_refused_upstream_without_a_forecast_fails(self) -> None:
         self.upstream.refuse = True
