@@ -1,6 +1,31 @@
+import { useEffect, useState } from "react";
 import { DEMO_LOADS, type DemoLoad } from "../lib/demo";
 import { formatLoad } from "../lib/format";
 import { LEVELS } from "../lib/levels";
+
+const SLOW_S = 15;
+
+function useElapsed(): number {
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    const started = Date.now();
+    const timer = window.setInterval(
+      () => setElapsed(Math.floor((Date.now() - started) / 1000)),
+      1000,
+    );
+    return () => window.clearInterval(timer);
+  }, []);
+  return elapsed;
+}
+
+function Waking({ elapsed }: { elapsed: number }) {
+  return (
+    <>
+      Still working. The server was idle and can take up to a minute to start.{" "}
+      <span className="elapsed">{elapsed} s</span>
+    </>
+  );
+}
 
 export function RiskLegend() {
   return (
@@ -117,6 +142,7 @@ export function DemoBanner({
 }
 
 export function LoadingState() {
+  const elapsed = useElapsed();
   return (
     <div
       className="results-loading"
@@ -126,7 +152,11 @@ export function LoadingState() {
     >
       <span className="sr-only">Planning trip</span>
       <p className="loading-note">
-        Getting routes and weather. This can take several seconds.
+        {elapsed >= SLOW_S ? (
+          <Waking elapsed={elapsed} />
+        ) : (
+          "Getting routes and weather. This can take several seconds."
+        )}
       </p>
       <div className="skeleton skeleton-bar" />
       <div className="skeleton skeleton-card" />
@@ -137,6 +167,7 @@ export function LoadingState() {
 }
 
 export function RefreshState() {
+  const elapsed = useElapsed();
   return (
     <div
       className="refresh-state"
@@ -145,7 +176,7 @@ export function RefreshState() {
       aria-live="polite"
     >
       <span className="spinner" aria-hidden="true" />
-      Updating plan…
+      {elapsed >= SLOW_S ? <Waking elapsed={elapsed} /> : "Updating plan…"}
     </div>
   );
 }

@@ -7,7 +7,7 @@ from functools import cache
 from math import cos, exp, hypot, radians
 from pathlib import Path
 
-from trips.domain import Cell, Place, RouteOption, Weather
+from trips.domain import Cell, HourlyWeather, Place, RouteOption, Weather
 
 ROUTES_FILE = Path(__file__).parent / "demo_routes.json"
 DEMO_CITIES = [
@@ -79,6 +79,9 @@ def _weather_at(lon: float, lat: float, hour: int) -> Weather:
     return Weather(wind_mph=wind, gust_mph=wind * 1.35, rain_in_hr=rain, snow_in_hr=snow)
 
 
-def hourly(cells: list[Cell], start: datetime, end: datetime) -> dict[Cell, list[Weather]]:
+def hourly(cells: list[Cell], start: datetime, end: datetime) -> HourlyWeather:
     hours = max(1, int((end - start).total_seconds() // 3600) + 1)
-    return {cell: [_weather_at(cell[0], cell[1], hour) for hour in range(hours)] for cell in cells}
+    return HourlyWeather(
+        {cell: [_weather_at(cell[0], cell[1], hour) for hour in range(hours)] for cell in cells},
+        None,
+    )

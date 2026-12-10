@@ -56,6 +56,8 @@ jobs:
         run: uv run ty check trips config
       - name: Django system checks
         run: uv run python manage.py check
+      - name: Weather tests
+        run: uv run python manage.py test tests
 
   frontend:
     name: Frontend (tsc, build)

@@ -74,6 +74,8 @@ export interface PlanResponse {
   reason: string;
   routes: Route[];
   heatmap: Heatmap;
+  /** Set when live weather was refused: when the forecast in use was fetched. */
+  weather_as_of: string | null;
 }
 
 export interface PlanRequest {

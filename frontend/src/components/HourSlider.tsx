@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { formatHourLabel } from "../lib/format";
+import { formatClock, formatHourLabel } from "../lib/format";
 
 interface HourSliderProps {
   /** Heatmap hour 0: the departure floored to the whole hour. */
@@ -9,10 +9,17 @@ interface HourSliderProps {
   /** A new object moves the slider to its hour, e.g. when a checkpoint opens. */
   jump: { hour: number } | null;
   onHour: (hour: number) => void;
+  weatherAsOf: string | null;
 }
 
 // App remounts this with a new key per plan, so each plan starts at hour 0.
-export default function HourSlider({ start, maxHour, jump, onHour }: HourSliderProps) {
+export default function HourSlider({
+  start,
+  maxHour,
+  jump,
+  onHour,
+  weatherAsOf,
+}: HourSliderProps) {
   const [hour, setHour] = useState(0);
 
   useEffect(() => {
@@ -33,7 +40,9 @@ export default function HourSlider({ start, maxHour, jump, onHour }: HourSliderP
         <span className="hour-label" data-testid="hour-label">
           {label}
         </span>
-        <span className="hour-context">Forecast</span>
+        <span className="hour-context" data-testid="hour-context">
+          {weatherAsOf === null ? "Forecast" : `Forecast from ${formatClock(weatherAsOf)}`}
+        </span>
       </div>
       <input
         className="hour-range"

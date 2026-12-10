@@ -98,6 +98,12 @@ class Heatmap:
 
 
 @dataclass(frozen=True)
+class HourlyWeather:
+    series: dict[Cell, list[Weather]]
+    as_of: datetime | None
+
+
+@dataclass(frozen=True)
 class Plan:
     departure: datetime
     load_lb: int
@@ -106,3 +112,4 @@ class Plan:
     reason: str
     routes: list[Route]
     heatmap: Heatmap
+    weather_as_of: datetime | None

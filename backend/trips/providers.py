@@ -6,14 +6,14 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from trips import demo, tomtom, weather
-from trips.domain import Cell, Place, RouteOption, Weather
+from trips.domain import Cell, HourlyWeather, Place, RouteOption
 
 
 @dataclass(frozen=True)
 class Providers:
     geocode: Callable[[str], list[Place]]
     routes: Callable[[Place, Place, datetime, int], list[RouteOption]]
-    hourly: Callable[[list[Cell], datetime, datetime], dict[Cell, list[Weather]]]
+    hourly: Callable[[list[Cell], datetime, datetime], HourlyWeather]
 
 
 def demo_providers() -> Providers:
