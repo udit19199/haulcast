@@ -28,7 +28,7 @@ from trips.remote import on_hour
 from trips.rules import classify, covered_miles, level_of, rank, summarize
 
 HEATMAP_HOURS = 49
-MAX_WEATHER_CELLS = 250
+MAX_WEATHER_CELLS = 120
 CELL_SIZES = (0.25, 0.5, 1.0)
 MIN_CHECKPOINT_GAP_MI = 1.0
 WIND_DIGITS = 1
@@ -93,7 +93,8 @@ def plan_trip(request: PlanRequest, providers: Providers) -> Plan:
         point for prepared in prepared_routes for point in prepared.checkpoint_points
     ]
     cell_deg, weather_cells = _weather_cells(tracks, all_checkpoint_points)
-    hourly_by_cell = providers.hourly(weather_cells, start_hour, forecast_end)
+    forecast = providers.hourly(weather_cells, start_hour, forecast_end)
+    hourly_by_cell = forecast.series
 
     routes: list[Route] = []
     for prepared in prepared_routes:
@@ -156,6 +157,7 @@ def plan_trip(request: PlanRequest, providers: Providers) -> Plan:
         reason=reason,
         routes=ranked,
         heatmap=Heatmap(cell_deg=cell_deg, start=start_hour, cells=heatmap_cells),
+        weather_as_of=forecast.as_of,
     )
 
 

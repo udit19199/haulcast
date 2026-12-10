@@ -212,6 +212,7 @@ def _plan_json(plan: Plan) -> dict[str, object]:
                 for cell in plan.heatmap.cells
             ],
         },
+        "weather_as_of": None if plan.weather_as_of is None else _iso(plan.weather_as_of),
     }
 
 

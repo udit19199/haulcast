@@ -1,19 +1,24 @@
-"""Open-Meteo hourly forecast, cached per cell as one series from its start hour."""
+"""Open-Meteo hourly forecast, cached per cell as one week-long series from its start hour."""
 
+import os
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
+from time import time
 
 from django.core.cache import cache
 from pydantic import BaseModel, ValidationError
 
-from trips.domain import Cell, Weather
+from trips.domain import Cell, HourlyWeather, Weather
 from trips.remote import ProviderError, chunks, get_json, on_hour
 
-OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
+OPEN_METEO_URL = os.environ.get("OPEN_METEO_URL", "https://api.open-meteo.com/v1/forecast")
 SERVICE = "The weather service"
 OPENMETEO_FIELDS = ("wind_speed_10m", "wind_gusts_10m", "rain", "showers", "snowfall")
 MAX_GAP_FILL_HOURS = 3
-WEATHER_CACHE_SECONDS = 30 * 60
+FRESH_SECONDS = 30 * 60
+KEEP_SECONDS = 24 * 60 * 60
+FETCH_HOURS = 7 * 24
+HORIZON_DAYS = 15
 
 
 class _Hourly(BaseModel):
@@ -29,29 +34,50 @@ class _Forecast(BaseModel):
     hourly: _Hourly
 
 
-def hourly(cells: list[Cell], start: datetime, end: datetime) -> dict[Cell, list[Weather]]:
+def hourly(cells: list[Cell], start: datetime, end: datetime) -> HourlyWeather:
     start = on_hour(start)
     hours = max(1, int((on_hour(end) - start).total_seconds() // 3600) + 1)
+    now = time()
 
     keys = {cell: _cache_key(cell) for cell in cells}
     cached = cache.get_many(list(keys.values()))
 
     series: dict[Cell, list[Weather]] = {}
+    stale: dict[Cell, tuple[float, list[Weather]]] = {}
     missing: list[Cell] = []
     for cell, key in keys.items():
-        window = _cached_window(cached.get(key), start, hours)
-        if window is None:
+        entry = cached.get(key)
+        window = _cached_window(entry, start, hours)
+        if entry is None or window is None:
             missing.append(cell)
-        else:
+        elif now - entry[0] < FRESH_SECONDS:
             series[cell] = window
+        else:
+            missing.append(cell)
+            stale[cell] = (entry[0], window)
 
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        for fetched in pool.map(lambda chunk: _fetch(chunk, start, hours), chunks(missing, 100)):
-            series.update(fetched)
-    return series
+    today = datetime.fromtimestamp(now, UTC).replace(hour=23, minute=0, second=0, microsecond=0)
+    horizon_hours = int((today + timedelta(days=HORIZON_DAYS) - start).total_seconds() // 3600) + 1
+    fetch_hours = max(hours, min(FETCH_HOURS, horizon_hours))
+    try:
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            for fetched in pool.map(
+                lambda chunk: _fetch(chunk, start, fetch_hours, now), chunks(missing, 100)
+            ):
+                series.update((cell, forecast[:hours]) for cell, forecast in fetched.items())
+    except ProviderError:
+        if len(stale) < len(missing):
+            raise
+        series.update((cell, window) for cell, (_at, window) in stale.items())
+        return HourlyWeather(
+            series, datetime.fromtimestamp(min(at for at, _ in stale.values()), UTC)
+        )
+    return HourlyWeather(series, None)
 
 
-def _fetch(cells: list[Cell], start: datetime, hours: int) -> dict[Cell, list[Weather]]:
+def _fetch(
+    cells: list[Cell], start: datetime, hours: int, fetched_at: float
+) -> dict[Cell, list[Weather]]:
     end = start + timedelta(hours=hours - 1)
     data = get_json(
         OPEN_METEO_URL,
@@ -102,8 +128,8 @@ def _fetch(cells: list[Cell], start: datetime, hours: int) -> dict[Cell, list[We
         ]
         result[cell] = forecast
     cache.set_many(
-        {_cache_key(cell): (start, forecast) for cell, forecast in result.items()},
-        WEATHER_CACHE_SECONDS,
+        {_cache_key(cell): (fetched_at, start, forecast) for cell, forecast in result.items()},
+        KEEP_SECONDS,
     )
     return result
 
@@ -124,11 +150,11 @@ def _fill_gaps(values: list[float | None]) -> list[float] | None:
 
 
 def _cached_window(
-    entry: tuple[datetime, list[Weather]] | None, start: datetime, hours: int
+    entry: tuple[float, datetime, list[Weather]] | None, start: datetime, hours: int
 ) -> list[Weather] | None:
     if entry is None:
         return None
-    cached_start, forecast = entry
+    _fetched_at, cached_start, forecast = entry
     offset = int((start - cached_start).total_seconds() // 3600)
     if offset < 0 or offset + hours > len(forecast):
         return None

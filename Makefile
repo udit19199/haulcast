@@ -25,6 +25,7 @@ check:
 	cd backend && uv run --frozen ruff format --check .
 	cd backend && uv run --frozen ty check trips config
 	cd backend && uv run --frozen python manage.py check
+	cd backend && uv run --frozen python manage.py test tests
 	cd frontend && npm run build
 
 test:
