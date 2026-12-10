@@ -220,6 +220,12 @@ export default function App() {
                   {formatClock(shown.plan.departure)}
                 </p>
               )}
+              {shown.plan.weather_as_of !== null && (
+                <p className="stale-weather" data-testid="stale-weather" role="status">
+                  Live weather is unavailable right now, so this plan uses the
+                  forecast from {formatClock(shown.plan.weather_as_of)}.
+                </p>
+              )}
               <div className="verdict">
                 <p className="verdict-pick">
                   Take Route {shown.plan.recommended_id}

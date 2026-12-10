@@ -128,6 +128,19 @@ test("warns when every route crosses No Travel weather, and still ranks them", a
   await expect(page.getByTestId("route-card")).toHaveCount(3);
 });
 
+test("a plan on a kept forecast says when that forecast was fetched", async ({ page }) => {
+  await page.route("**/api/plan", async (route) => {
+    const response = await route.fetch();
+    const plan = await response.json();
+    plan.weather_as_of = plan.departure;
+    await route.fulfill({ response, json: plan });
+  });
+  await planTrip(page, 20000);
+  await expect(page.getByTestId("stale-weather")).toContainText(
+    "Live weather is unavailable right now, so this plan uses the forecast from",
+  );
+});
+
 test("warns when the only route crosses Severe weather", async ({ page }) => {
   await page.route("**/api/plan", async (route) => {
     const response = await route.fetch();

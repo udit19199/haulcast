@@ -1276,6 +1276,15 @@ input[type="number"] {
   opacity: 0.6;
 }
 
+.stale-weather {
+  margin: 0;
+  padding-left: 10px;
+  border-left: 2px solid var(--danger-icon);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
 .loading-note {
   margin: 0 0 2px;
   font-size: 12px;
