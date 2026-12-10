@@ -139,6 +139,7 @@ test("a plan on a kept forecast says when that forecast was fetched", async ({ p
   await expect(page.getByTestId("stale-weather")).toContainText(
     "Live weather is unavailable right now, so this plan uses the forecast from",
   );
+  await expect(page.getByTestId("hour-context")).toContainText("Forecast from");
 });
 
 test("warns when the only route crosses Severe weather", async ({ page }) => {

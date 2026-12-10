@@ -292,6 +292,7 @@ export default function App() {
               maxHour={maxHour}
               jump={shown.hourJump}
               onHour={handleHour}
+              weatherAsOf={shown.plan.weather_as_of}
             />
             <div className="dock-foot">
               <RiskLegend />
