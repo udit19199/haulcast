@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { planTrip, type PlanRequest, type PlanResponse } from "../api";
 
-const PLAN_TIMEOUT_MS = 30_000;
+const PLAN_TIMEOUT_MS = 90_000;
 
 type RequestState =
   | { status: "idle" }

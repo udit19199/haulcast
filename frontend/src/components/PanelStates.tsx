@@ -1,6 +1,19 @@
+import { useEffect, useState } from "react";
 import { DEMO_LOADS, type DemoLoad } from "../lib/demo";
 import { formatLoad } from "../lib/format";
 import { LEVELS } from "../lib/levels";
+
+const SLOW_MS = 15_000;
+const WAKING = "Still working. After a quiet spell the server takes up to a minute to wake.";
+
+function useSlow(): boolean {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSlow(true), SLOW_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return slow;
+}
 
 export function RiskLegend() {
   return (
@@ -117,6 +130,7 @@ export function DemoBanner({
 }
 
 export function LoadingState() {
+  const slow = useSlow();
   return (
     <div
       className="results-loading"
@@ -126,7 +140,7 @@ export function LoadingState() {
     >
       <span className="sr-only">Planning trip</span>
       <p className="loading-note">
-        Getting routes and weather. This can take several seconds.
+        {slow ? WAKING : "Getting routes and weather. This can take several seconds."}
       </p>
       <div className="skeleton skeleton-bar" />
       <div className="skeleton skeleton-card" />
@@ -137,6 +151,7 @@ export function LoadingState() {
 }
 
 export function RefreshState() {
+  const slow = useSlow();
   return (
     <div
       className="refresh-state"
@@ -145,7 +160,7 @@ export function RefreshState() {
       aria-live="polite"
     >
       <span className="spinner" aria-hidden="true" />
-      Updating plan…
+      {slow ? WAKING : "Updating plan…"}
     </div>
   );
 }
