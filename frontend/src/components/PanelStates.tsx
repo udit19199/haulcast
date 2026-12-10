@@ -3,16 +3,28 @@ import { DEMO_LOADS, type DemoLoad } from "../lib/demo";
 import { formatLoad } from "../lib/format";
 import { LEVELS } from "../lib/levels";
 
-const SLOW_MS = 15_000;
-const WAKING = "Still working. After a quiet spell the server takes up to a minute to wake.";
+const SLOW_S = 15;
 
-function useSlow(): boolean {
-  const [slow, setSlow] = useState(false);
+function useElapsed(): number {
+  const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
-    const timer = window.setTimeout(() => setSlow(true), SLOW_MS);
-    return () => window.clearTimeout(timer);
+    const started = Date.now();
+    const timer = window.setInterval(
+      () => setElapsed(Math.floor((Date.now() - started) / 1000)),
+      1000,
+    );
+    return () => window.clearInterval(timer);
   }, []);
-  return slow;
+  return elapsed;
+}
+
+function Waking({ elapsed }: { elapsed: number }) {
+  return (
+    <>
+      Still working. The server was idle and can take up to a minute to start.{" "}
+      <span className="elapsed">{elapsed} s</span>
+    </>
+  );
 }
 
 export function RiskLegend() {
@@ -130,7 +142,7 @@ export function DemoBanner({
 }
 
 export function LoadingState() {
-  const slow = useSlow();
+  const elapsed = useElapsed();
   return (
     <div
       className="results-loading"
@@ -140,7 +152,11 @@ export function LoadingState() {
     >
       <span className="sr-only">Planning trip</span>
       <p className="loading-note">
-        {slow ? WAKING : "Getting routes and weather. This can take several seconds."}
+        {elapsed >= SLOW_S ? (
+          <Waking elapsed={elapsed} />
+        ) : (
+          "Getting routes and weather. This can take several seconds."
+        )}
       </p>
       <div className="skeleton skeleton-bar" />
       <div className="skeleton skeleton-card" />
@@ -151,7 +167,7 @@ export function LoadingState() {
 }
 
 export function RefreshState() {
-  const slow = useSlow();
+  const elapsed = useElapsed();
   return (
     <div
       className="refresh-state"
@@ -160,7 +176,7 @@ export function RefreshState() {
       aria-live="polite"
     >
       <span className="spinner" aria-hidden="true" />
-      {slow ? WAKING : "Updating plan…"}
+      {elapsed >= SLOW_S ? <Waking elapsed={elapsed} /> : "Updating plan…"}
     </div>
   );
 }
