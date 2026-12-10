@@ -22,9 +22,8 @@ class FakeOpenMeteo(HTTPServer):
     def __init__(self) -> None:
         super().__init__(("127.0.0.1", 0), Handler)
         self.locations: list[int] = []
-        self.served: list[int] = []
         self.refuse = False
-        self.allowed: int | None = None
+        self.largest = 100
         self.wind = 1.0
 
 
@@ -35,7 +34,7 @@ class Handler(BaseHTTPRequestHandler):
         query = {key: values[0] for key, values in parse_qs(urlparse(self.path).query).items()}
         count = len(query["latitude"].split(","))
         self.server.locations.append(count)
-        if self.server.refuse or len(self.server.served) == self.server.allowed:
+        if self.server.refuse or count > self.server.largest:
             self.reply(429, {"error": True, "reason": "Daily API request limit exceeded."})
             return
         start = datetime.fromisoformat(query["start_hour"])
@@ -43,7 +42,6 @@ class Handler(BaseHTTPRequestHandler):
         times = [(start + timedelta(hours=hour)).isoformat() for hour in range(hours)]
         values = {name: [1.0] * hours for name in weather.OPENMETEO_FIELDS}
         item = {"hourly": {"time": times} | values | {"wind_speed_10m": [self.server.wind] * hours}}
-        self.server.served.append(count)
         self.reply(200, [item] * count if count > 1 else item)
 
     def reply(self, status: int, body: object) -> None:
@@ -111,12 +109,12 @@ class WeatherBudgetTests(SimpleTestCase):
         fetched_at = datetime.now(UTC)
         plan = self.plan()
         cells = [(cell.lon, cell.lat) for cell in plan.heatmap.cells]
-        self.upstream.allowed = len(self.upstream.served) + 1
+        self.upstream.largest = 99
         self.upstream.wind = 2.0
         with mock.patch.object(weather, "time", return_value=time() + 60 * 60):
             result = weather.hourly(cells, self.departure, self.departure + timedelta(hours=48))
         refreshed = sum(series[0].wind_mph == 2.0 for series in result.series.values())
-        self.assertEqual(refreshed, self.upstream.served[-1])
+        self.assertEqual(refreshed, 10)
         assert result.as_of is not None
         self.assertLess(abs(result.as_of - fetched_at), timedelta(seconds=5))
 

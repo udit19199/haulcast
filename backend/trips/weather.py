@@ -59,21 +59,24 @@ def hourly(cells: list[Cell], start: datetime, end: datetime) -> HourlyWeather:
     today = datetime.fromtimestamp(now, UTC).replace(hour=23, minute=0, second=0, microsecond=0)
     horizon_hours = int((today + timedelta(days=HORIZON_DAYS) - start).total_seconds() // 3600) + 1
     fetch_hours = max(hours, min(FETCH_HOURS, horizon_hours))
-    try:
-        with ThreadPoolExecutor(max_workers=4) as pool:
-            for fetched in pool.map(
-                lambda chunk: _fetch(chunk, start, fetch_hours, now), chunks(missing, 100)
-            ):
-                series.update((cell, forecast[:hours]) for cell, forecast in fetched.items())
-    except ProviderError:
-        if len(stale) < len(missing):
-            raise
-        kept = {cell: entry for cell, entry in stale.items() if cell not in series}
-        series.update((cell, window) for cell, (_at, window) in kept.items())
-        return HourlyWeather(
-            series, datetime.fromtimestamp(min(at for at, _ in kept.values()), UTC)
-        )
-    return HourlyWeather(series, None)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        futures = [
+            pool.submit(_fetch, chunk, start, fetch_hours, now) for chunk in chunks(missing, 100)
+        ]
+    refused = None
+    for future in futures:
+        error = future.exception()
+        if error is None:
+            series.update((cell, forecast[:hours]) for cell, forecast in future.result().items())
+        elif not isinstance(error, ProviderError) or len(stale) < len(missing):
+            raise error
+        else:
+            refused = error
+    if refused is None:
+        return HourlyWeather(series, None)
+    kept = {cell: entry for cell, entry in stale.items() if cell not in series}
+    series.update((cell, window) for cell, (_at, window) in kept.items())
+    return HourlyWeather(series, datetime.fromtimestamp(min(at for at, _ in kept.values()), UTC))
 
 
 def _fetch(
