@@ -53,7 +53,7 @@ The reason compares the winner with each other route on the first key where it w
 1. TomTom truck routing, three routes, vehicle weight = cargo + 35,000 lb tare, `traffic=false` (live traffic made TomTom drop alternatives; historical speeds still shape ETAs).
 2. Cumulative miles along each track; checkpoints at the chosen interval plus the destination; driving time interpolated from TomTom's travel times, then a 10-hour break after each 11 hours of driving. A point reached at exactly 11 hours is before the break. Track positions stay still during breaks.
 3. Weather cells within 15 miles of any track, plus any checkpoint cell. The grid is 0.25°, moved to 0.5° or 1° only when 0.25° would exceed 120 cells.
-4. Open-Meteo hourly forecast for a week from the start hour (or the needed hours if longer), batched 100 cells per request, up to four requests in parallel. Open-Meteo bills each location as one call for anything up to 14 days, so the week costs the same as the window and later departures reuse it. Each cell's series is fresh for 30 minutes and kept for 24 hours; when Open-Meteo refuses and every missing cell has a kept series that covers the window, the plan uses them and sets `weather_as_of` to the oldest fetch time. `OPEN_METEO_URL` overrides the endpoint, for a proxy with its own rate limit.
+4. Open-Meteo hourly forecast for a week from the start hour (or the needed hours if longer), batched 100 cells per request, up to four requests in parallel. Open-Meteo bills each location as one call for anything up to 14 days, so the week costs the same as the window and later departures reuse it. Each cell's series is fresh for 30 minutes and kept for 24 hours; when Open-Meteo refuses and every missing cell has a kept series that covers the window, the plan uses them and sets `weather_as_of` to the oldest fetch time. `OPEN_METEO_URL` overrides the endpoint, for a proxy with its own rate limit: `worker/` is a free Cloudflare Worker that forwards `GET /v1/forecast` to Open-Meteo with a 10 minute edge cache, so Open-Meteo counts Cloudflare's budget instead of Render's shared IP. Set `OPEN_METEO_URL` to `https://<worker host>/v1/forecast`.
 5. Classify every checkpoint, summarise the route by level, rank, and write the reason.
 6. Heatmap: the same classifier for every cell and each of the 49 hours.
 
@@ -142,6 +142,7 @@ The root `Makefile` is the one entry point; CI runs the same steps.
 | Frontend dev server | `make dev-frontend` (proxies `/api` to port 8000) |
 | Ruff, format check, ty, Django checks, weather tests, frontend build | `make check` |
 | End-to-end tests | `make test` (installs nothing; builds the frontend, starts Django with `DEMO_DATA=true`) |
+| Open-Meteo Worker, local / deploy | `cd worker && npx wrangler@4.173.1 dev` / `npx wrangler@4.173.1 deploy` |
 | Workflow lint | `uvx --from actionlint-py==1.7.12.25 actionlint && uvx zizmor==1.32.0 .github/` |
 
 ### Verification by change type

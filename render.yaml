@@ -12,3 +12,5 @@ services:
         value: .onrender.com
       - key: TOMTOM_API_KEY
         sync: false
+      - key: OPEN_METEO_URL
+        sync: false
